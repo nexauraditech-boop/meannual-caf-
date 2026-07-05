@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#1B130D" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Cafe Orders" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%98%95%3C/text%3E%3C/svg%3E" />
+<title>Cafe Order Tracker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600..900&family=JetBrains+Mono:wght@400;500;700&family=Sora:wght@400;500;600;700&display=swap');
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+
+.cafe-app {
+  --espresso-900: #1B130D;
+  --espresso-700: #2C1F16;
+  --page-bg: #F3ECDD;
+  --paper: #FBF5E8;
+  --marigold: #E2A23A;
+  --marigold-dark: #B97D22;
+  --rust: #A8472B;
+  --muted: #8C7A63;
+  --ink: #2A1D14;
+  --cream-text: #F3E9D8;
+
+  font-family: 'Sora', sans-serif;
+  color: var(--ink);
+  background: var(--page-bg);
+  max-width: 480px;
+  margin: 0 auto;
+  min-height: 100vh;
+}
+.cafe-app button { font-family: inherit; cursor: pointer; }
+.cafe-app :focus-visible { outline: 2px solid var(--marigold-dark); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .cafe-app * { transition: none !important; animation: none !important; }
+}
+
+.cafe-header { background: var(--espresso-900); color: var(--cream-text); padding: 20px 18px 16px; }
+.cafe-header-row { display: flex; align-items: center; gap: 10px; }
+.cafe-icon { flex-shrink: 0; font-size: 1.3rem; }
+.cafe-name-input {
+  background: transparent; border: none; color: var(--cream-text);
+  font-family: 'Fraunces', serif; font-weight: 700; font-size: 1.3rem;
+  width: 100%; padding: 2px 0;
+}
+.cafe-name-input:focus { outline: none; border-bottom: 1px solid var(--marigold); }
+
+.today-stats { display: flex; align-items: baseline; gap: 10px 16px; margin-top: 10px; flex-wrap: wrap; }
+.stat { display: flex; flex-direction: column; }
+.stat-value { font-family: 'JetBrains Mono', monospace; font-size: 1.05rem; font-weight: 700; color: var(--marigold); }
+.stat-label { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.stat-divider { width: 1px; height: 26px; background: rgba(243,233,216,0.2); }
+
+.tear-strip {
+  height: 12px; background-color: var(--page-bg);
+  background-image: radial-gradient(circle, var(--espresso-900) 2.4px, transparent 2.5px);
+  background-size: 14px 12px; background-position: center; background-repeat: repeat-x;
+}
+
+.storage-banner {
+  background: #FCEFD9; color: var(--ink); font-size: 0.78rem; padding: 9px 16px;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  border-bottom: 1px solid rgba(42,29,20,0.12);
+}
+.storage-banner button { background: none; border: none; color: var(--muted); font-size: 0.95rem; flex-shrink: 0; }
+
+.cafe-main { padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+.card { background: var(--paper); border-radius: 10px; padding: 16px; box-shadow: 0 1px 3px rgba(27,19,13,0.12); }
+.section-title { font-family: 'Fraunces', serif; font-weight: 700; font-size: 1.05rem; margin: 0 0 10px; color: var(--ink); }
+
+.text-input, .search-input {
+  width: 100%; border: 1px solid rgba(42,29,20,0.18); background: #fff; border-radius: 7px;
+  padding: 9px 11px; font-size: 0.92rem; font-family: 'Sora', sans-serif; color: var(--ink); margin-bottom: 10px;
+}
+.text-input:focus, .search-input:focus { outline: none; border-color: var(--marigold-dark); }
+
+.menu-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 4px; }
+.menu-chip {
+  display: flex; align-items: center; gap: 6px; background: #fff;
+  border: 1px solid rgba(42,29,20,0.15); border-radius: 999px; padding: 7px 12px;
+  font-size: 0.85rem; color: var(--ink); transition: background 0.15s, border-color 0.15s;
+}
+.menu-chip:hover { border-color: var(--marigold-dark); background: #fffaf0; }
+.chip-price { font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; color: var(--marigold-dark); }
+
+.empty-hint { color: var(--muted); font-size: 0.85rem; margin: 4px 0 8px; }
+
+.selected-items { margin-top: 10px; border-top: 1px dashed rgba(42,29,20,0.2); padding-top: 8px; }
+.receipt-line { display: flex; align-items: center; gap: 6px; font-family: 'JetBrains Mono', monospace; font-size: 0.82rem; padding: 4px 0; }
+.line-qty-name { white-space: nowrap; color: var(--ink); }
+.line-dots { flex: 1; border-bottom: 1px dotted rgba(42,29,20,0.35); height: 0; margin: 0 4px; transform: translateY(-3px); }
+.line-price { white-space: nowrap; font-weight: 600; }
+.qty-controls { display: flex; gap: 3px; margin-left: 4px; }
+.icon-btn {
+  background: rgba(42,29,20,0.06); border: none; border-radius: 5px; width: 22px; height: 22px;
+  display: flex; align-items: center; justify-content: center; color: var(--ink); font-size: 0.8rem; padding: 0;
+}
+.icon-btn:hover { background: rgba(42,29,20,0.12); }
+.remove-btn { color: var(--rust); }
+
+.order-total-row {
+  display: flex; justify-content: space-between; font-family: 'JetBrains Mono', monospace;
+  font-weight: 700; font-size: 0.95rem; border-top: 1px dashed rgba(42,29,20,0.25); margin-top: 6px; padding-top: 8px;
+}
+
+.save-order-btn {
+  width: 100%; background: var(--marigold); color: var(--espresso-900); border: none;
+  border-radius: 8px; padding: 11px; font-weight: 700; font-size: 0.95rem; margin-top: 12px; transition: background 0.15s;
+}
+.save-order-btn:hover:not(:disabled) { background: var(--marigold-dark); }
+.save-order-btn:disabled { background: rgba(42,29,20,0.15); color: var(--muted); cursor: not-allowed; }
+
+.payment-toggle { display: flex; gap: 8px; margin-top: 10px; }
+.pay-btn {
+  flex: 1; background: #fff; border: 1.5px solid rgba(42,29,20,0.18); border-radius: 8px;
+  padding: 9px; font-size: 0.88rem; font-weight: 600; color: var(--muted);
+  transition: all 0.15s; display: flex; align-items: center; justify-content: center; gap: 6px;
+}
+.pay-btn.selected-cash { background: #E8F5E9; border-color: #43A047; color: #2E7D32; }
+.pay-btn.selected-online { background: #E3F2FD; border-color: #1E88E5; color: #1565C0; }
+.pay-badge {
+  display: inline-flex; align-items: center; gap: 4px; border-radius: 999px;
+  padding: 2px 8px; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.03em;
+}
+.pay-badge.cash { background: #E8F5E9; color: #2E7D32; }
+.pay-badge.online { background: #E3F2FD; color: #1565C0; }
+
+.error-text { color: var(--rust); font-size: 0.82rem; margin-top: 6px; }
+
+.section-toggle {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; background: none; border: none;
+  font-family: 'Fraunces', serif; font-weight: 700; font-size: 1.0rem; color: var(--ink); padding: 0;
+}
+
+/* Dashboard */
+.dashboard-body { margin-top: 12px; }
+.dash-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+.dash-tab { flex: 1; background: #fff; border: 1px solid rgba(42,29,20,0.15); border-radius: 7px; padding: 7px; font-size: 0.82rem; color: var(--ink); }
+.dash-tab.active { background: var(--marigold); color: var(--espresso-900); border-color: var(--marigold); font-weight: 700; }
+.dash-chart-wrap { position: relative; height: 180px; margin-bottom: 12px; }
+.dash-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+.dash-table th, .dash-table td { text-align: left; padding: 5px 6px; border-bottom: 1px solid rgba(42,29,20,0.08); }
+.dash-table th:nth-child(2), .dash-table td:nth-child(2) { text-align: right; }
+.dash-table th:nth-child(3), .dash-table td:nth-child(3) { text-align: right; font-family: 'JetBrains Mono', monospace; }
+
+.menu-manager-body { margin-top: 12px; }
+.menu-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.menu-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 0.88rem; padding: 6px 0; border-bottom: 1px solid rgba(42,29,20,0.08); }
+.menu-row-name { flex: 1; }
+.menu-row-price { font-family: 'JetBrains Mono', monospace; color: var(--marigold-dark); }
+
+.menu-edit-row { display: none; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 6px; width: 100%; }
+.menu-row.editing .menu-edit-row { display: flex; }
+.menu-row.editing .menu-row-name,
+.menu-row.editing .menu-row-price,
+.menu-row.editing [data-action="edit-menu"],
+.menu-row.editing [data-action="delete-menu"] { display: none; }
+.menu-edit-row .text-input { margin-bottom: 0; min-width: 90px; flex: 1; }
+.menu-edit-row .price-input { max-width: 80px; flex: none; }
+
+.add-menu-item { display: flex; gap: 7px; align-items: flex-start; }
+.add-menu-item .text-input { margin-bottom: 0; }
+.price-input { max-width: 90px; }
+.add-item-btn {
+  background: var(--espresso-900); color: var(--cream-text); border: none; border-radius: 7px;
+  width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 1.1rem;
+}
+.add-item-btn:hover { background: var(--espresso-700); }
+
+.backup-row { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
+.secondary-btn {
+  background: #fff; border: 1px solid rgba(42,29,20,0.2); color: var(--ink); border-radius: 7px;
+  padding: 7px 12px; font-size: 0.82rem; flex: 1;
+}
+.secondary-btn:hover { border-color: var(--marigold-dark); color: var(--marigold-dark); }
+.restore-confirm-row { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.restore-confirm-row .confirm-buttons { display: flex; gap: 8px; }
+.backup-hint { color: var(--muted); font-size: 0.76rem; margin-top: 8px; }
+
+.clear-data-row { margin-top: 14px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.clear-data-row .confirm-only { display: none; }
+.clear-data-row.confirming #clearDataBtn { display: none; }
+.clear-data-row.confirming .confirm-only { display: inline-flex; }
+.danger-link { background: none; border: none; color: var(--rust); font-size: 0.8rem; text-decoration: underline; padding: 0; }
+.confirm-yes { background: var(--rust); color: #fff; border: none; border-radius: 6px; padding: 5px 10px; font-size: 0.8rem; }
+.confirm-no { background: none; border: 1px solid rgba(42,29,20,0.2); border-radius: 6px; padding: 5px 10px; font-size: 0.8rem; color: var(--ink); }
+
+.orders-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+.orders-header .section-title { margin: 0; }
+.search-box {
+  display: flex; align-items: center; gap: 6px; background: var(--paper);
+  border: 1px solid rgba(42,29,20,0.15); border-radius: 7px; padding: 6px 9px; color: var(--muted);
+  flex-shrink: 0; max-width: 150px;
+}
+.search-input { border: none; background: none; margin: 0; padding: 0; font-size: 0.82rem; }
+.search-input:focus { outline: none; }
+
+.export-btn {
+  background: none; border: 1px solid rgba(42,29,20,0.2); color: var(--ink); border-radius: 7px;
+  padding: 6px 12px; font-size: 0.8rem; margin-bottom: 10px;
+}
+.export-btn:hover { border-color: var(--marigold-dark); color: var(--marigold-dark); }
+
+.orders-list { display: flex; flex-direction: column; gap: 12px; }
+.receipt-card { background: var(--paper); border-radius: 8px; padding: 13px 14px; box-shadow: 0 1px 3px rgba(27,19,13,0.1); }
+.receipt-card-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; gap: 8px; }
+.receipt-customer { font-family: 'Fraunces', serif; font-weight: 700; font-size: 0.98rem; }
+.receipt-time { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: var(--muted); white-space: nowrap; }
+.receipt-total-row {
+  display: flex; justify-content: space-between; font-family: 'JetBrains Mono', monospace;
+  font-weight: 700; font-size: 0.9rem; border-top: 1px dashed rgba(42,29,20,0.25); margin-top: 4px; padding-top: 7px;
+}
+.receipt-card-footer { display: flex; justify-content: flex-end; margin-top: 4px; }
+.receipt-card.confirming .receipt-card-footer { display: none; }
+.delete-order-btn { background: none; border: none; color: var(--muted); padding: 4px; font-size: 0.9rem; }
+.delete-order-btn:hover { color: var(--rust); }
+.confirm-delete-row { display: none; align-items: center; gap: 8px; margin-top: 8px; font-size: 0.82rem; flex-wrap: wrap; }
+.receipt-card.confirming .confirm-delete-row { display: flex; }
+</style>
+</head>
+<body>
+<div class="cafe-app">
+  <header class="cafe-header">
+    <div class="cafe-header-row">
+      <span class="cafe-icon" aria-hidden="true">☕</span>
+      <input id="cafeNameInput" class="cafe-name-input" aria-label="Cafe name" value="My Cafe" />
+    </div>
+    <div class="today-stats">
+      <div class="stat"><span id="todayValue" class="stat-value">₹0</span><span class="stat-label">today</span></div>
+      <div class="stat-divider"></div>
+      <div class="stat"><span id="todayCount" class="stat-value">0</span><span id="todayCountLabel" class="stat-label">orders</span></div>
+      <div class="stat-divider"></div>
+      <div class="stat"><span id="allTimeValue" class="stat-value">₹0</span><span class="stat-label">all-time</span></div>
+    </div>
+  </header>
+  <div class="tear-strip" aria-hidden="true"></div>
+
+  <div id="storageBanner" class="storage-banner" hidden>
+    <span id="storageBannerText"></span>
+    <button id="storageBannerClose" aria-label="Dismiss">✕</button>
+  </div>
+
+  <main class="cafe-main">
+    <section class="card new-order-card">
+      <h2 class="section-title">New order</h2>
+      <input id="customerNameInput" class="text-input" placeholder="Customer name" aria-label="Customer name" />
+
+      <div id="menuChips" class="menu-chips"></div>
+      <p id="menuEmptyHint" class="empty-hint" hidden>No menu items yet — add some below to start taking orders.</p>
+
+      <div id="draftItemsContainer"></div>
+
+      <div class="payment-toggle">
+        <button id="payBtnCash" class="pay-btn selected-cash" data-pay="cash">💵 Cash</button>
+        <button id="payBtnOnline" class="pay-btn" data-pay="online">📲 Online</button>
+      </div>
+
+      <button id="saveOrderBtn" class="save-order-btn" disabled>Save order</button>
+      <p id="saveError" class="error-text" hidden></p>
+    </section>
+
+    <section class="card dashboard-card">
+      <button id="dashToggleBtn" class="section-toggle" aria-expanded="false">
+        <span>Dashboard</span><span id="dashChevron" aria-hidden="true">▾</span>
+      </button>
+      <div id="dashboardBody" class="dashboard-body" hidden>
+        <div id="dashTabs" class="dash-tabs">
+          <button class="dash-tab active" data-period="day">Day</button>
+          <button class="dash-tab" data-period="week">Week</button>
+          <button class="dash-tab" data-period="month">Month</button>
+        </div>
+        <div class="dash-chart-wrap"><canvas id="dashCanvas"></canvas></div>
+        <div id="dashTable"></div>
+      </div>
+    </section>
+
+    <section class="card menu-manager">
+      <button id="menuToggleBtn" class="section-toggle" aria-expanded="false">
+        <span>Manage menu</span><span id="menuChevron" aria-hidden="true">▾</span>
+      </button>
+      <div id="menuManagerBody" class="menu-manager-body" hidden>
+        <div id="menuList" class="menu-list"></div>
+
+        <div class="add-menu-item">
+          <input id="newItemNameInput" class="text-input" placeholder="Item name" aria-label="New item name" />
+          <input id="newItemPriceInput" class="text-input price-input" placeholder="Price" type="number" inputmode="decimal" aria-label="New item price" />
+          <button id="addItemBtn" class="add-item-btn" aria-label="Add item">+</button>
+        </div>
+        <p id="menuError" class="error-text" hidden></p>
+
+        <div class="backup-row">
+          <button id="downloadBackupBtn" class="secondary-btn">⬇ Download backup</button>
+          <button id="restoreBackupBtn" class="secondary-btn">⬆ Restore backup</button>
+          <input type="file" id="restoreFileInput" accept="application/json" hidden />
+        </div>
+        <p class="backup-hint">Backup saves your menu and orders to a file — keep it safe (Drive, email to yourself) in case this browser's storage is ever cleared.</p>
+        <div id="restoreConfirmRow" class="restore-confirm-row" hidden>
+          <span id="restoreSummary" class="error-text"></span>
+          <div class="confirm-buttons">
+            <button id="restoreYesBtn" class="confirm-yes">Yes, restore</button>
+            <button id="restoreNoBtn" class="confirm-no">Cancel</button>
+          </div>
+        </div>
+
+        <div id="clearDataRow" class="clear-data-row">
+          <button id="clearDataBtn" class="danger-link">Clear all data</button>
+          <span class="error-text confirm-only">Delete everything? This can't be undone.</span>
+          <button id="clearYesBtn" class="confirm-yes confirm-only">Yes, clear all</button>
+          <button id="clearNoBtn" class="confirm-no confirm-only">Cancel</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="orders-section">
+      <div class="orders-header">
+        <h2 class="section-title">Orders</h2>
+        <div class="search-box">
+          <span aria-hidden="true">🔍</span>
+          <input id="searchInput" class="search-input" placeholder="Search by name" aria-label="Search orders by customer name" />
+        </div>
+      </div>
+      <button id="exportBtn" class="export-btn" hidden>⬇ Export CSV</button>
+      <p id="ordersEmptyHint" class="empty-hint" hidden></p>
+      <div id="ordersList" class="orders-list"></div>
+    </section>
+  </main>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var PREFIX = "cafeTracker_";
+  function k(key) { return PREFIX + key; }
+
+  // ---------- in-memory data ----------
+  var cafeName = "My Cafe";
+  var menu = [];
+  var orders = [];
+  var draftItems = [];
+  var currentSearch = "";
+  var memoryStore = {};
+  var storageMode = "memory"; // "claude" | "local" | "memory" — decided once at startup
+  var currentDashPeriod = "day";
+  var dashboardChart = null;
+  var dashRendered = false;
+  var pendingRestore = null;
+
+  // ---------- storage layer ----------
+  // Tries Claude's artifact storage first (works inside Claude.ai),
+  // then falls back to browser localStorage (works once deployed, e.g. on Vercel),
+  // then falls back to in-memory only (works for this page view only).
+  function hasClaudeStorage() {
+    return !!(window.storage && typeof window.storage.get === "function");
+  }
+  function hasLocalStorage() {
+    try {
+      var t = "__storage_test__";
+      window.localStorage.setItem(t, "1");
+      window.localStorage.removeItem(t);
+      return true;
+    } catch (e) { return false; }
+  }
+  function detectStorageMode() {
+    if (hasClaudeStorage()) return "claude";
+    if (hasLocalStorage()) return "local";
+    return "memory";
+  }
+
+  async function storageGet(key, fallback) {
+    try {
+      if (storageMode === "claude") {
+        var res = await window.storage.get(k(key), false);
+        if (!res || res.value === undefined || res.value === null) return fallback;
+        return JSON.parse(res.value);
+      } else if (storageMode === "local") {
+        var raw = window.localStorage.getItem(k(key));
+        if (raw === null) return fallback;
+        return JSON.parse(raw);
+      }
+    } catch (e) {}
+    if (Object.prototype.hasOwnProperty.call(memoryStore, key)) {
+      try { return JSON.parse(memoryStore[key]); } catch (e) { return fallback; }
+    }
+    return fallback;
+  }
+
+  async function storageSet(key, value) {
+    var json = JSON.stringify(value);
+    memoryStore[key] = json;
+    try {
+      if (storageMode === "claude") await window.storage.set(k(key), json, false);
+      else if (storageMode === "local") window.localStorage.setItem(k(key), json);
+    } catch (e) {}
+  }
+
+  async function storageDelete(key) {
+    delete memoryStore[key];
+    try {
+      if (storageMode === "claude") await window.storage.delete(k(key), false);
+      else if (storageMode === "local") window.localStorage.removeItem(k(key));
+    } catch (e) {}
+  }
+
+  // ---------- small utilities ----------
+  function genId() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return Date.now().toString(36) + Math.random().toString(36).slice(2);
+  }
+
+  function currency(n) {
+    var num = Number(n) || 0;
+    return "₹" + (num % 1 === 0 ? num.toString() : num.toFixed(2));
+  }
+
+  function formatTime(iso) {
+    var d = new Date(iso);
+    var now = new Date();
+    var time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    if (d.toDateString() === now.toDateString()) return time;
+    var date = d.toLocaleDateString([], { day: "2-digit", month: "short" });
+    return date + ", " + time;
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function showError(el, msg) { el.textContent = msg; el.hidden = false; }
+  function hideError(el) { el.hidden = true; el.textContent = ""; }
+
+  function pad2(n) { return n < 10 ? "0" + n : String(n); }
+  function dateKeyLocal(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
+  function getWeekKey(d) {
+    var date = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    var day = date.getDay(); // 0 Sun .. 6 Sat
+    var diffToMonday = day === 0 ? -6 : 1 - day;
+    date.setDate(date.getDate() + diffToMonday);
+    return dateKeyLocal(date);
+  }
+  function getMonthKey(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1); }
+
+  function aggregate(list, keyFn) {
+    var map = {};
+    list.forEach(function (o) {
+      var d = new Date(o.timestamp);
+      var key = keyFn(d);
+      if (!map[key]) map[key] = { key: key, revenue: 0, count: 0 };
+      map[key].revenue += o.total;
+      map[key].count += 1;
+    });
+    var arr = Object.keys(map).map(function (kk) { return map[kk]; });
+    arr.sort(function (a, b) { return a.key < b.key ? -1 : a.key > b.key ? 1 : 0; });
+    return arr;
+  }
+
+  // ---------- DOM references ----------
+  var elCafeName, elTodayValue, elTodayCount, elTodayCountLabel, elAllTimeValue;
+  var elCustomerName, elMenuChips, elMenuEmptyHint, elDraftItemsContainer, elSaveOrderBtn, elSaveError;
+  var elPayBtnCash, elPayBtnOnline;
+  var paymentMode = "cash";
+  var elMenuToggleBtn, elMenuChevron, elMenuManagerBody, elMenuList, elNewItemName, elNewItemPrice, elAddItemBtn, elMenuError;
+  var elClearDataRow, elClearDataBtn, elClearYesBtn, elClearNoBtn;
+  var elDownloadBackupBtn, elRestoreBackupBtn, elRestoreFileInput, elRestoreConfirmRow, elRestoreSummary, elRestoreYesBtn, elRestoreNoBtn;
+  var elSearchInput, elExportBtn, elOrdersEmptyHint, elOrdersList;
+  var elStorageBanner, elStorageBannerText, elStorageBannerClose;
+  var elDashToggleBtn, elDashChevron, elDashboardBody, elDashTabs, elDashCanvas, elDashTable;
+
+  function cacheElements() {
+    elCafeName = document.getElementById("cafeNameInput");
+    elTodayValue = document.getElementById("todayValue");
+    elTodayCount = document.getElementById("todayCount");
+    elTodayCountLabel = document.getElementById("todayCountLabel");
+    elAllTimeValue = document.getElementById("allTimeValue");
+
+    elCustomerName = document.getElementById("customerNameInput");
+    elMenuChips = document.getElementById("menuChips");
+    elMenuEmptyHint = document.getElementById("menuEmptyHint");
+    elDraftItemsContainer = document.getElementById("draftItemsContainer");
+    elSaveOrderBtn = document.getElementById("saveOrderBtn");
+    elSaveError = document.getElementById("saveError");
+    elPayBtnCash = document.getElementById("payBtnCash");
+    elPayBtnOnline = document.getElementById("payBtnOnline");
+
+    elMenuToggleBtn = document.getElementById("menuToggleBtn");
+    elMenuChevron = document.getElementById("menuChevron");
+    elMenuManagerBody = document.getElementById("menuManagerBody");
+    elMenuList = document.getElementById("menuList");
+    elNewItemName = document.getElementById("newItemNameInput");
+    elNewItemPrice = document.getElementById("newItemPriceInput");
+    elAddItemBtn = document.getElementById("addItemBtn");
+    elMenuError = document.getElementById("menuError");
+
+    elClearDataRow = document.getElementById("clearDataRow");
+    elClearDataBtn = document.getElementById("clearDataBtn");
+    elClearYesBtn = document.getElementById("clearYesBtn");
+    elClearNoBtn = document.getElementById("clearNoBtn");
+
+    elDownloadBackupBtn = document.getElementById("downloadBackupBtn");
+    elRestoreBackupBtn = document.getElementById("restoreBackupBtn");
+    elRestoreFileInput = document.getElementById("restoreFileInput");
+    elRestoreConfirmRow = document.getElementById("restoreConfirmRow");
+    elRestoreSummary = document.getElementById("restoreSummary");
+    elRestoreYesBtn = document.getElementById("restoreYesBtn");
+    elRestoreNoBtn = document.getElementById("restoreNoBtn");
+
+    elSearchInput = document.getElementById("searchInput");
+    elExportBtn = document.getElementById("exportBtn");
+    elOrdersEmptyHint = document.getElementById("ordersEmptyHint");
+    elOrdersList = document.getElementById("ordersList");
+
+    elStorageBanner = document.getElementById("storageBanner");
+    elStorageBannerText = document.getElementById("storageBannerText");
+    elStorageBannerClose = document.getElementById("storageBannerClose");
+
+    elDashToggleBtn = document.getElementById("dashToggleBtn");
+    elDashChevron = document.getElementById("dashChevron");
+    elDashboardBody = document.getElementById("dashboardBody");
+    elDashTabs = document.getElementById("dashTabs");
+    elDashCanvas = document.getElementById("dashCanvas");
+    elDashTable = document.getElementById("dashTable");
+  }
+
+  // ---------- rendering: header / stats ----------
+  function updateStats() {
+    var now = new Date();
+    var todays = orders.filter(function (o) { return new Date(o.timestamp).toDateString() === now.toDateString(); });
+    var todayTotal = todays.reduce(function (s, o) { return s + o.total; }, 0);
+    var allTimeTotal = orders.reduce(function (s, o) { return s + o.total; }, 0);
+    elTodayValue.textContent = currency(todayTotal);
+    elTodayCount.textContent = String(todays.length);
+    elTodayCountLabel.textContent = todays.length === 1 ? "order" : "orders";
+    elAllTimeValue.textContent = currency(allTimeTotal);
+  }
+
+  // ---------- rendering: new order ----------
+  function renderMenuChips() {
+    if (menu.length === 0) { elMenuChips.innerHTML = ""; elMenuEmptyHint.hidden = false; return; }
+    elMenuEmptyHint.hidden = true;
+    elMenuChips.innerHTML = menu.map(function (item) {
+      return '<button class="menu-chip" data-action="add-draft" data-id="' + item.id + '">' +
+        escapeHtml(item.name) + '<span class="chip-price">' + currency(item.price) + "</span></button>";
+    }).join("");
+  }
+
+  function renderDraftItems() {
+    updateSaveButtonState();
+    if (draftItems.length === 0) { elDraftItemsContainer.innerHTML = ""; return; }
+    var total = draftItems.reduce(function (s, it) { return s + it.price * it.qty; }, 0);
+    var html = '<div class="selected-items">';
+    draftItems.forEach(function (it) {
+      html += '<div class="receipt-line" data-id="' + it.id + '">' +
+        '<span class="line-qty-name">' + it.qty + " × " + escapeHtml(it.name) + "</span>" +
+        '<span class="line-dots"></span>' +
+        '<span class="line-price">' + currency(it.price * it.qty) + "</span>" +
+        '<span class="qty-controls">' +
+          '<button class="icon-btn" data-action="dec-draft" aria-label="Remove one ' + escapeHtml(it.name) + '">−</button>' +
+          '<button class="icon-btn" data-action="inc-draft" aria-label="Add one more ' + escapeHtml(it.name) + '">+</button>' +
+          '<button class="icon-btn remove-btn" data-action="remove-draft" aria-label="Remove ' + escapeHtml(it.name) + '">✕</button>' +
+        "</span>" +
+      "</div>";
+    });
+    html += '<div class="order-total-row"><span>Total</span><span class="order-total-amount">' + currency(total) + "</span></div>";
+    html += "</div>";
+    elDraftItemsContainer.innerHTML = html;
+  }
+
+  function updateSaveButtonState() {
+    var hasName = elCustomerName.value.trim() !== "";
+    elSaveOrderBtn.disabled = !(hasName && draftItems.length > 0);
+  }
+
+  // ---------- rendering: menu manager ----------
+  function renderMenuList() {
+    elMenuList.innerHTML = menu.map(function (item) {
+      return '<div class="menu-row" data-id="' + item.id + '">' +
+        '<span class="menu-row-name">' + escapeHtml(item.name) + "</span>" +
+        '<span class="menu-row-price">' + currency(item.price) + "</span>" +
+        '<button class="icon-btn" data-action="edit-menu" aria-label="Edit ' + escapeHtml(item.name) + '">✎</button>' +
+        '<button class="icon-btn remove-btn" data-action="delete-menu" aria-label="Delete ' + escapeHtml(item.name) + '">🗑</button>' +
+        '<div class="menu-edit-row">' +
+          '<input class="text-input edit-name-input" value="' + escapeHtml(item.name) + '" aria-label="Edit item name" />' +
+          '<input class="text-input price-input edit-price-input" type="number" inputmode="decimal" value="' + item.price + '" aria-label="Edit item price" />' +
+          '<button class="icon-btn" data-action="save-menu-edit" aria-label="Save changes">✓</button>' +
+          '<button class="icon-btn remove-btn" data-action="cancel-menu-edit" aria-label="Cancel edit">✕</button>' +
+        "</div>" +
+      "</div>";
+    }).join("");
+  }
+
+  // ---------- rendering: orders list ----------
+  function renderOrdersList() {
+    var q = currentSearch.trim().toLowerCase();
+    var filtered = q === "" ? orders : orders.filter(function (o) { return o.customerName.toLowerCase().includes(q); });
+    elExportBtn.hidden = orders.length === 0;
+
+    if (filtered.length === 0) {
+      elOrdersEmptyHint.hidden = false;
+      elOrdersEmptyHint.textContent = orders.length === 0
+        ? "No orders yet — save your first one above."
+        : "No orders match that search.";
+      elOrdersList.innerHTML = "";
+      return;
+    }
+    elOrdersEmptyHint.hidden = true;
+    elOrdersList.innerHTML = filtered.map(function (order) {
+      var lines = order.items.map(function (it) {
+        return '<div class="receipt-line">' +
+          '<span class="line-qty-name">' + it.qty + " × " + escapeHtml(it.name) + "</span>" +
+          '<span class="line-dots"></span>' +
+          '<span class="line-price">' + currency(it.price * it.qty) + "</span>" +
+        "</div>";
+      }).join("");
+      return '<article class="receipt-card" data-id="' + order.id + '">' +
+        '<div class="receipt-card-head">' +
+          '<span class="receipt-customer">' + escapeHtml(order.customerName) + "</span>" +
+          '<span class="receipt-time">' + formatTime(order.timestamp) + "</span>" +
+        "</div>" +
+        lines +
+        '<div class="receipt-total-row"><span>Total</span><span>' + currency(order.total) + "</span></div>" +
+        '<div class="receipt-card-footer">' +
+          '<button class="delete-order-btn" data-action="ask-delete-order" aria-label="Delete order">🗑</button>' +
+        "</div>" +
+        '<div class="confirm-delete-row">' +
+          "<span>Delete this order?</span>" +
+          '<button class="confirm-yes" data-action="confirm-delete-order">Yes</button>' +
+          '<button class="confirm-no" data-action="cancel-delete-order">Cancel</button>' +
+        "</div>" +
+      "</article>";
+    }).join("");
+  }
+
+  // ---------- rendering: dashboard ----------
+  function dashLabel(period, key) {
+    if (period === "day") {
+      var d = new Date(key + "T00:00:00");
+      return d.toLocaleDateString([], { day: "2-digit", month: "short" });
+    }
+    if (period === "week") {
+      var d2 = new Date(key + "T00:00:00");
+      return "Wk of " + d2.toLocaleDateString([], { day: "2-digit", month: "short" });
+    }
+    var parts = key.split("-");
+    var d3 = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, 1);
+    return d3.toLocaleDateString([], { month: "short", year: "numeric" });
+  }
+
+  function renderDashboardChart(period) {
+    currentDashPeriod = period;
+    var keyFn = period === "day" ? dateKeyLocal : period === "week" ? getWeekKey : getMonthKey;
+    var capN = period === "day" ? 14 : period === "week" ? 8 : 12;
+
+    var grouped = aggregate(orders, keyFn).slice(-capN);
+    var labels = grouped.map(function (g) { return dashLabel(period, g.key); });
+
+    if (grouped.length === 0) {
+      elDashTable.innerHTML = '<p class="empty-hint">No data yet for this view.</p>';
+    } else {
+      elDashTable.innerHTML = '<table class="dash-table"><thead><tr><th>Period</th><th>Orders</th><th>Revenue</th></tr></thead><tbody>' +
+        grouped.map(function (g, i) {
+          return "<tr><td>" + labels[i] + "</td><td>" + g.count + "</td><td>" + currency(g.revenue) + "</td></tr>";
+        }).join("") + "</tbody></table>";
+    }
+
+    if (dashboardChart) { dashboardChart.destroy(); dashboardChart = null; }
+    if (typeof Chart === "undefined" || grouped.length === 0) return;
+
+    var ctx = elDashCanvas.getContext("2d");
+    dashboardChart = new Chart(ctx, {
+      type: "bar",
+      data: {
+        labels: labels,
+        datasets: [{ label: "Revenue", data: grouped.map(function (g) { return g.revenue; }), backgroundColor: "#E2A23A", borderRadius: 4, maxBarThickness: 36 }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: "#2A1D14", font: { size: 11 } } },
+          y: { grid: { color: "rgba(42,29,20,0.08)" }, ticks: { color: "#8C7A63" } }
+        }
+      }
+    });
+  }
+
+  function refreshDashboardIfOpen() {
+    if (!elDashboardBody.hidden) renderDashboardChart(currentDashPeriod);
+  }
+
+  function renderAll() {
+    elCafeName.value = cafeName || "My Cafe";
+    document.title = (cafeName || "Cafe") + " — Order Tracker";
+    renderMenuChips();
+    renderMenuList();
+    renderDraftItems();
+    renderOrdersList();
+    updateStats();
+  }
+
+  // ---------- business logic ----------
+  function addDraftItem(id) {
+    var menuItem = menu.find(function (m) { return m.id === id; });
+    if (!menuItem) return;
+    var existing = draftItems.find(function (it) { return it.id === id; });
+    if (existing) existing.qty += 1;
+    else draftItems.push({ id: menuItem.id, name: menuItem.name, price: menuItem.price, qty: 1 });
+    renderDraftItems();
+  }
+  function incDraftItem(id) {
+    var it = draftItems.find(function (d) { return d.id === id; });
+    if (it) { it.qty += 1; renderDraftItems(); }
+  }
+  function decDraftItem(id) {
+    var it = draftItems.find(function (d) { return d.id === id; });
+    if (!it) return;
+    it.qty -= 1;
+    if (it.qty <= 0) draftItems = draftItems.filter(function (d) { return d.id !== id; });
+    renderDraftItems();
+  }
+  function removeDraftItem(id) {
+    draftItems = draftItems.filter(function (d) { return d.id !== id; });
+    renderDraftItems();
+  }
+
+  function saveOrder() {
+    var name = elCustomerName.value.trim();
+    if (!name || draftItems.length === 0) {
+      showError(elSaveError, "Add a customer name and at least one item.");
+      return;
+    }
+    hideError(elSaveError);
+    var total = draftItems.reduce(function (s, it) { return s + it.price * it.qty; }, 0);
+    var newOrder = {
+      id: genId(),
+      customerName: name,
+      items: draftItems.map(function (it) { return { name: it.name, price: it.price, qty: it.qty }; }),
+      total: total,
+      timestamp: new Date().toISOString()
+    };
+    orders = [newOrder].concat(orders);
+    draftItems = [];
+    elCustomerName.value = "";
+    renderDraftItems();
+    renderOrdersList();
+    updateStats();
+    refreshDashboardIfOpen();
+    storageSet("cafe-orders", orders);
+  }
+
+  function deleteOrder(id) {
+    orders = orders.filter(function (o) { return o.id !== id; });
+    renderOrdersList();
+    updateStats();
+    refreshDashboardIfOpen();
+    storageSet("cafe-orders", orders);
+  }
+
+  function addMenuItem() {
+    var name = elNewItemName.value.trim();
+    var price = parseFloat(elNewItemPrice.value);
+    if (!name || isNaN(price) || price < 0) {
+      showError(elMenuError, "Add a name and a valid price.");
+      return;
+    }
+    hideError(elMenuError);
+    menu.push({ id: genId(), name: name, price: price });
+    elNewItemName.value = "";
+    elNewItemPrice.value = "";
+    renderMenuChips();
+    renderMenuList();
+    storageSet("cafe-menu", menu);
+  }
+
+  function updateMenuItem(id, name, price) {
+    var item = menu.find(function (m) { return m.id === id; });
+    if (!item) return;
+    item.name = name;
+    item.price = price;
+    var draft = draftItems.find(function (d) { return d.id === id; });
+    if (draft) { draft.name = name; draft.price = price; }
+    renderMenuChips();
+    renderMenuList();
+    renderDraftItems();
+    storageSet("cafe-menu", menu);
+  }
+
+  function removeMenuItem(id) {
+    menu = menu.filter(function (m) { return m.id !== id; });
+    draftItems = draftItems.filter(function (d) { return d.id !== id; });
+    renderMenuChips();
+    renderMenuList();
+    renderDraftItems();
+    storageSet("cafe-menu", menu);
+  }
+
+  async function clearAllData() {
+    menu = [];
+    orders = [];
+    draftItems = [];
+    cafeName = "My Cafe";
+    elClearDataRow.classList.remove("confirming");
+    renderAll();
+    refreshDashboardIfOpen();
+    await storageDelete("cafe-menu");
+    await storageDelete("cafe-orders");
+    await storageDelete("cafe-name");
+  }
+
+  function csvEscape(val) {
+    var s = String(val);
+    if (/[",\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+
+  function exportCSV() {
+    if (orders.length === 0) return;
+    var csv = "Date/Time,Customer,Items,Total\n";
+    orders.forEach(function (o) {
+      var itemsStr = o.items.map(function (it) { return it.qty + "x " + it.name; }).join("; ");
+      var row = [new Date(o.timestamp).toLocaleString(), o.customerName, itemsStr, o.total];
+      csv += row.map(csvEscape).join(",") + "\n";
+    });
+    var blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "orders.csv";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function downloadFile(filename, content, mime) {
+    var blob = new Blob([content], { type: mime });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  function downloadBackup() {
+    var backup = { version: 1, exportedAt: new Date().toISOString(), cafeName: cafeName, menu: menu, orders: orders };
+    downloadFile("cafe-backup-" + dateKeyLocal(new Date()) + ".json", JSON.stringify(backup, null, 2), "application/json");
+  }
+
+  function handleRestoreFileSelected(e) {
+    var file = e.target.files && e.target.files[0];
+    elRestoreFileInput.value = "";
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var data = JSON.parse(reader.result);
+        if (!data || !Array.isArray(data.menu) || !Array.isArray(data.orders)) {
+          showError(elMenuError, "That file doesn't look like a valid backup.");
+          return;
+        }
+        hideError(elMenuError);
+        pendingRestore = data;
+        elRestoreSummary.textContent = "Restore " + data.orders.length + " orders and " + data.menu.length +
+          " menu items? This replaces what's currently saved.";
+        elRestoreConfirmRow.hidden = false;
+      } catch (err) {
+        showError(elMenuError, "Could not read that file — make sure it's a backup exported from here.");
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  function applyRestore() {
+    if (!pendingRestore) return;
+    cafeName = pendingRestore.cafeName || "My Cafe";
+    menu = Array.isArray(pendingRestore.menu) ? pendingRestore.menu : [];
+    orders = Array.isArray(pendingRestore.orders) ? pendingRestore.orders : [];
+    draftItems = [];
+    pendingRestore = null;
+    elRestoreConfirmRow.hidden = true;
+    renderAll();
+    refreshDashboardIfOpen();
+    storageSet("cafe-name", cafeName);
+    storageSet("cafe-menu", menu);
+    storageSet("cafe-orders", orders);
+  }
+
+  // ---------- event wiring ----------
+  function attachListeners() {
+    elCafeName.addEventListener("blur", function () {
+      cafeName = elCafeName.value.trim() || "My Cafe";
+      elCafeName.value = cafeName;
+      document.title = cafeName + " — Order Tracker";
+      storageSet("cafe-name", cafeName);
+    });
+    elCafeName.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); elCafeName.blur(); }
+    });
+
+    elCustomerName.addEventListener("input", function () {
+      hideError(elSaveError);
+      updateSaveButtonState();
+    });
+    elCustomerName.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); saveOrder(); }
+    });
+
+    elMenuChips.addEventListener("click", function (e) {
+      var btn = e.target.closest('[data-action="add-draft"]');
+      if (btn) addDraftItem(btn.getAttribute("data-id"));
+    });
+
+    elDraftItemsContainer.addEventListener("click", function (e) {
+      var line = e.target.closest(".receipt-line");
+      if (!line) return;
+      var id = line.getAttribute("data-id");
+      if (e.target.closest('[data-action="dec-draft"]')) decDraftItem(id);
+      else if (e.target.closest('[data-action="inc-draft"]')) incDraftItem(id);
+      else if (e.target.closest('[data-action="remove-draft"]')) removeDraftItem(id);
+    });
+
+    elSaveOrderBtn.addEventListener("click", saveOrder);
+
+    elMenuToggleBtn.addEventListener("click", function () {
+      var willOpen = elMenuManagerBody.hidden;
+      elMenuManagerBody.hidden = !willOpen;
+      elMenuToggleBtn.setAttribute("aria-expanded", String(willOpen));
+      elMenuChevron.textContent = willOpen ? "▴" : "▾";
+    });
+
+    elMenuList.addEventListener("click", function (e) {
+      var row = e.target.closest(".menu-row");
+      if (!row) return;
+      var id = row.getAttribute("data-id");
+      if (e.target.closest('[data-action="edit-menu"]')) {
+        Array.prototype.forEach.call(elMenuList.querySelectorAll(".menu-row.editing"), function (r) {
+          r.classList.remove("editing");
+        });
+        row.classList.add("editing");
+        var nameInput = row.querySelector(".edit-name-input");
+        if (nameInput) { nameInput.focus(); nameInput.select(); }
+      } else if (e.target.closest('[data-action="delete-menu"]')) {
+        removeMenuItem(id);
+      } else if (e.target.closest('[data-action="cancel-menu-edit"]')) {
+        row.classList.remove("editing");
+      } else if (e.target.closest('[data-action="save-menu-edit"]')) {
+        var nameVal = row.querySelector(".edit-name-input").value.trim();
+        var priceVal = parseFloat(row.querySelector(".edit-price-input").value);
+        if (!nameVal || isNaN(priceVal) || priceVal < 0) {
+          showError(elMenuError, "Add a name and a valid price.");
+          return;
+        }
+        hideError(elMenuError);
+        updateMenuItem(id, nameVal, priceVal);
+      }
+    });
+
+    elAddItemBtn.addEventListener("click", addMenuItem);
+    elNewItemName.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); addMenuItem(); }
+    });
+    elNewItemPrice.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); addMenuItem(); }
+    });
+
+    elClearDataBtn.addEventListener("click", function () { elClearDataRow.classList.add("confirming"); });
+    elClearNoBtn.addEventListener("click", function () { elClearDataRow.classList.remove("confirming"); });
+    elClearYesBtn.addEventListener("click", clearAllData);
+
+    elDownloadBackupBtn.addEventListener("click", downloadBackup);
+    elRestoreBackupBtn.addEventListener("click", function () { elRestoreFileInput.click(); });
+    elRestoreFileInput.addEventListener("change", handleRestoreFileSelected);
+    elRestoreYesBtn.addEventListener("click", applyRestore);
+    elRestoreNoBtn.addEventListener("click", function () {
+      pendingRestore = null;
+      elRestoreConfirmRow.hidden = true;
+    });
+
+    elSearchInput.addEventListener("input", function () {
+      currentSearch = elSearchInput.value;
+      renderOrdersList();
+    });
+
+    elExportBtn.addEventListener("click", exportCSV);
+
+    elOrdersList.addEventListener("click", function (e) {
+      var card = e.target.closest(".receipt-card");
+      if (!card) return;
+      var id = card.getAttribute("data-id");
+      if (e.target.closest('[data-action="ask-delete-order"]')) card.classList.add("confirming");
+      else if (e.target.closest('[data-action="cancel-delete-order"]')) card.classList.remove("confirming");
+      else if (e.target.closest('[data-action="confirm-delete-order"]')) deleteOrder(id);
+    });
+
+    elDashToggleBtn.addEventListener("click", function () {
+      var willOpen = elDashboardBody.hidden;
+      elDashboardBody.hidden = !willOpen;
+      elDashToggleBtn.setAttribute("aria-expanded", String(willOpen));
+      elDashChevron.textContent = willOpen ? "▴" : "▾";
+      if (willOpen && !dashRendered) { dashRendered = true; renderDashboardChart(currentDashPeriod); }
+      else if (willOpen) { renderDashboardChart(currentDashPeriod); }
+    });
+
+    elDashTabs.addEventListener("click", function (e) {
+      var btn = e.target.closest(".dash-tab");
+      if (!btn) return;
+      Array.prototype.forEach.call(elDashTabs.querySelectorAll(".dash-tab"), function (b) { b.classList.remove("active"); });
+      btn.classList.add("active");
+      renderDashboardChart(btn.getAttribute("data-period"));
+    });
+
+    if (elStorageBannerClose) {
+      elStorageBannerClose.addEventListener("click", function () { elStorageBanner.hidden = true; });
+    }
+  }
+
+  function setupStorageBanner() {
+    if (storageMode === "claude") { elStorageBanner.hidden = true; return; }
+    elStorageBanner.hidden = false;
+    if (storageMode === "local") {
+      elStorageBannerText.textContent = "Saved in this browser — a different phone or browser will start fresh.";
+    } else {
+      elStorageBannerText.textContent = "Storage isn't available right now — orders won't be saved after you close this page.";
+    }
+  }
+
+  // ---------- init ----------
+  async function init() {
+    cacheElements();
+    storageMode = detectStorageMode();
+    attachListeners();
+    setupStorageBanner();
+
+    cafeName = await storageGet("cafe-name", "My Cafe");
+    var loadedMenu = await storageGet("cafe-menu", []);
+    var loadedOrders = await storageGet("cafe-orders", []);
+    menu = Array.isArray(loadedMenu) ? loadedMenu : [];
+    orders = Array.isArray(loadedOrders) ? loadedOrders : [];
+
+    renderAll();
+  }
+
+  document.addEventListener("DOMContentLoaded", init);
+})();
+</script>
+</body>
+</html>
