@@ -217,7 +217,7 @@ html, body { margin: 0; padding: 0; }
   display: flex; justify-content: space-between; font-family: 'JetBrains Mono', monospace;
   font-weight: 700; font-size: 0.9rem; border-top: 1px dashed rgba(42,29,20,0.25); margin-top: 4px; padding-top: 7px;
 }
-.receipt-card-footer { display: flex; justify-content: flex-end; margin-top: 4px; }
+.receipt-card-footer { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
 .receipt-card.confirming .receipt-card-footer { display: none; }
 .delete-order-btn { background: none; border: none; color: var(--muted); padding: 4px; font-size: 0.9rem; }
 .delete-order-btn:hover { color: var(--rust); }
@@ -628,6 +628,9 @@ html, body { margin: 0; padding: 0; }
         lines +
         '<div class="receipt-total-row"><span>Total</span><span>' + currency(order.total) + "</span></div>" +
         '<div class="receipt-card-footer">' +
+          '<span class="pay-badge ' + (order.paymentMode === "online" ? "online" : "cash") + '">' +
+            (order.paymentMode === "online" ? "📲 Online" : "💵 Cash") +
+          "</span>" +
           '<button class="delete-order-btn" data-action="ask-delete-order" aria-label="Delete order">🗑</button>' +
         "</div>" +
         '<div class="confirm-delete-row">' +
@@ -745,6 +748,7 @@ html, body { margin: 0; padding: 0; }
       customerName: name,
       items: draftItems.map(function (it) { return { name: it.name, price: it.price, qty: it.qty }; }),
       total: total,
+      paymentMode: paymentMode,
       timestamp: new Date().toISOString()
     };
     orders = [newOrder].concat(orders);
@@ -916,6 +920,14 @@ html, body { margin: 0; padding: 0; }
     elCustomerName.addEventListener("keydown", function (e) {
       if (e.key === "Enter") { e.preventDefault(); saveOrder(); }
     });
+
+    function selectPayment(mode) {
+      paymentMode = mode;
+      elPayBtnCash.className = "pay-btn" + (mode === "cash" ? " selected-cash" : "");
+      elPayBtnOnline.className = "pay-btn" + (mode === "online" ? " selected-online" : "");
+    }
+    elPayBtnCash.addEventListener("click", function () { selectPayment("cash"); });
+    elPayBtnOnline.addEventListener("click", function () { selectPayment("online"); });
 
     elMenuChips.addEventListener("click", function (e) {
       var btn = e.target.closest('[data-action="add-draft"]');
